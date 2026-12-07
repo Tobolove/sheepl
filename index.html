@@ -24,6 +24,7 @@
   button { font:inherit; padding:10px 16px; border-radius:8px; border:1px solid var(--line); background:var(--card); color:inherit; cursor:pointer; }
   button.primary { background:var(--accent); border-color:var(--accent); color:#fff; font-weight:600; }
   button:disabled { opacity:.6; cursor:wait; }
+  .hint { margin:6px 0 0; color:var(--muted); font-size:14px; }
   #msg { min-height:1.5em; margin-top:12px; color:var(--muted); }
   #msg.err { color:var(--err); }
   .note { margin-top:28px; padding:12px 14px; border:1px solid var(--line); border-radius:8px; color:var(--muted); font-size:14px; }
@@ -36,8 +37,16 @@
 
   <label for="pw">Password</label>
   <div class="pw">
-    <input id="pw" type="password" autocomplete="off" placeholder="Shared password">
+    <input id="pw" type="password" autocomplete="off" placeholder="Leave empty to get a private link">
     <button id="togglePw" type="button">Show</button>
+  </div>
+  <div id="linkBox" hidden>
+    <label for="link">Private link</label>
+    <div class="pw">
+      <input id="link" type="text" readonly>
+      <button id="copyLink" type="button">Copy link</button>
+    </div>
+    <p class="hint">Whoever opens this link can decrypt your Sheeplish. Send it once, ideally in a different chat than the Sheeplish.</p>
   </div>
 
   <label for="plain">Text</label>
@@ -63,7 +72,7 @@
 
   <div class="note">
     Everything happens in your browser (AES-256-GCM, key derived from the password with PBKDF2) – nothing is sent to a server.
-    The security depends on the password: use a long one and <strong>never</strong> send it over the same channel as the Sheeplish.
+    The security depends on the password or private link: whoever has it together with the Sheeplish can read the text.
   </div>
 </main>
 <script src="sheepl.js"></script>
@@ -80,8 +89,9 @@
 
   $('enc').onclick = () => run($('enc'), async () => {
     if (!$('plain').value) throw new Error('Please enter some text first.');
+    if (!$('pw').value) makeLink();
     $('sheep').value = await Sheepl.encrypt($('plain').value, $('pw').value, $('dialect').value);
-    msg('Encrypted. You can send the Sheeplish now.');
+    msg($('linkBox').hidden ? 'Encrypted. You can send the Sheeplish now.' : 'Encrypted. Send the Sheeplish, and send the private link so your friend can decrypt it.');
   });
 
   $('dec').onclick = () => run($('dec'), async () => {
@@ -94,6 +104,28 @@
     catch (e) { msg('Copying failed – please select it by hand.', true); }
   };
   $('copyPlain').onclick = copy('plain');
+  $('copyLink').onclick = copy('link');
+
+  // Private link: a random key that travels after the # and is never sent to a server.
+  function makeLink() {
+    const key = btoa(String.fromCharCode(...crypto.getRandomValues(new Uint8Array(24))))
+      .replace(/\+/g, '-').replace(/\//g, '_');
+    $('pw').value = key;
+    $('link').value = location.origin + location.pathname + '#k=' + key;
+    $('linkBox').hidden = false;
+  }
+  $('pw').oninput = () => { $('linkBox').hidden = true; };
+
+  function loadKeyFromLink() {
+    const m = /^#k=([\w-]+)$/.exec(location.hash);
+    if (!m) return;
+    $('pw').value = m[1];
+    $('linkBox').hidden = true;
+    msg('Private link opened. Paste the Sheeplish below and press Decrypt.');
+    $('sheep').focus();
+  }
+  loadKeyFromLink();
+  window.onhashchange = loadKeyFromLink;
   $('copySheep').onclick = copy('sheep');
 
   $('togglePw').onclick = () => {
