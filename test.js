@@ -27,6 +27,10 @@ const S = require('./sheepl.js');
     console.log(d + ':', out.split(' ').slice(0, 8).join(' '), '…');
   }
 
+  assert.strictEqual(S.looksLikeSheeplish(sheep), true);
+  assert.strictEqual(S.looksLikeSheeplish('bah meh baa'), false);
+  assert.strictEqual(S.looksLikeSheeplish('hello this is my key'), false);
+
   // Same text gives different Sheeplish every time
   assert.notStrictEqual(await S.encrypt(secret, 'pw'), await S.encrypt(secret, 'pw'));
 

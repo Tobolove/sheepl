@@ -88,7 +88,17 @@
     }
   }
 
-  const api = { encrypt, decrypt, bytesToSheeplish, sheeplishToBytes };
+  // True if the text is a complete Sheepl message (used to detect the input language).
+  function looksLikeSheeplish(text) {
+    try {
+      const data = sheeplishToBytes(text);
+      return data[0] === VERSION && data.length >= 1 + SALT_LEN + IV_LEN + 16;
+    } catch (e) {
+      return false;
+    }
+  }
+
+  const api = { encrypt, decrypt, looksLikeSheeplish, bytesToSheeplish, sheeplishToBytes };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.Sheepl = api;
 })(typeof globalThis !== 'undefined' ? globalThis : this);

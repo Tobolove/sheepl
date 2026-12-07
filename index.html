@@ -5,134 +5,185 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Sheepl 🐑</title>
 <style>
-  :root { color-scheme: light dark; --bg:#f4f7f1; --card:#fff; --fg:#1d2a1f; --muted:#5d6b60; --accent:#3f8f4f; --line:#d5ddd2; --err:#b3261e; }
+  :root { color-scheme: light dark; --bg:#eef2ea; --card:#fff; --bar:#f7f9f5; --fg:#1d2a1f; --muted:#5d6b60; --accent:#3f8f4f; --line:#d5ddd2; --err:#b3261e; }
   @media (prefers-color-scheme: dark) {
-    :root { --bg:#141a15; --card:#1e2620; --fg:#e8efe6; --muted:#9aa89c; --accent:#6fc27f; --line:#34403a; --err:#ff8a80; }
+    :root { --bg:#141a15; --card:#1e2620; --bar:#232c25; --fg:#e8efe6; --muted:#9aa89c; --accent:#6fc27f; --line:#34403a; --err:#ff8a80; }
   }
   * { box-sizing: border-box; }
   body { margin:0; font:16px/1.5 system-ui, sans-serif; background:var(--bg); color:var(--fg); }
-  main { max-width:720px; margin:0 auto; padding:24px 16px 48px; }
-  h1 { margin:0; font-size:2rem; }
-  .sub { color:var(--muted); margin:4px 0 24px; }
-  label { display:block; font-weight:600; margin:16px 0 6px; }
-  textarea, input { width:100%; padding:10px 12px; font:inherit; color:inherit; background:var(--card); border:1px solid var(--line); border-radius:8px; }
-  textarea { min-height:130px; resize:vertical; }
-  #sheep { font-family: ui-monospace, monospace; font-size:14px; }
-  .pw { display:flex; gap:8px; }
-  .row { display:flex; gap:8px; flex-wrap:wrap; margin-top:12px; }
-  select { font:inherit; padding:10px 12px; border-radius:8px; border:1px solid var(--line); background:var(--card); color:inherit; }
-  button { font:inherit; padding:10px 16px; border-radius:8px; border:1px solid var(--line); background:var(--card); color:inherit; cursor:pointer; }
-  button.primary { background:var(--accent); border-color:var(--accent); color:#fff; font-weight:600; }
-  button:disabled { opacity:.6; cursor:wait; }
+  header { display:flex; align-items:baseline; gap:12px; flex-wrap:wrap; max-width:1100px; margin:0 auto; padding:20px 16px 12px; }
+  h1 { margin:0; font-size:1.6rem; }
+  header p { margin:0; color:var(--muted); }
+  main { max-width:1100px; margin:0 auto; padding:0 16px 40px; }
+  .panes { display:grid; grid-template-columns:1fr 1fr; background:var(--card); border:1px solid var(--line); border-radius:12px; overflow:hidden; }
+  .pane { display:flex; flex-direction:column; min-width:0; }
+  .pane + .pane { border-left:1px solid var(--line); }
+  .bar { display:flex; align-items:center; gap:8px; min-height:52px; padding:8px 14px; background:var(--bar); border-bottom:1px solid var(--line); font-weight:600; }
+  .bar .grow { flex:1; }
+  textarea { flex:1; width:100%; min-height:260px; padding:16px; border:0; outline:0; resize:none; background:transparent; color:inherit; font:inherit; font-size:18px; }
+  textarea.sheep { font-family:ui-monospace, monospace; font-size:15px; }
+  #out.err { color:var(--err); }
+  .foot { display:flex; align-items:center; gap:8px; padding:8px 14px; color:var(--muted); font-size:14px; }
+  .foot .grow { flex:1; }
+  button, select, input { font:inherit; color:inherit; }
+  button { padding:7px 12px; border-radius:8px; border:1px solid var(--line); background:var(--card); cursor:pointer; }
+  button.icon { border:0; background:transparent; font-size:20px; line-height:1; padding:4px 8px; color:var(--muted); }
+  select { padding:6px 8px; border-radius:8px; border:1px solid var(--line); background:var(--card); font-weight:600; }
+  .key { margin-top:16px; padding:14px; background:var(--card); border:1px solid var(--line); border-radius:12px; }
+  .key label { display:block; font-weight:600; margin-bottom:6px; }
+  .field { display:flex; gap:8px; }
+  .field input { flex:1; min-width:0; padding:9px 12px; border:1px solid var(--line); border-radius:8px; background:var(--bg); }
   .hint { margin:6px 0 0; color:var(--muted); font-size:14px; }
-  #msg { min-height:1.5em; margin-top:12px; color:var(--muted); }
-  #msg.err { color:var(--err); }
-  .note { margin-top:28px; padding:12px 14px; border:1px solid var(--line); border-radius:8px; color:var(--muted); font-size:14px; }
+  #linkBox { margin-bottom:14px; }
+  @media (max-width: 720px) {
+    .panes { grid-template-columns:1fr; }
+    .pane + .pane { border-left:0; border-top:1px solid var(--line); }
+    textarea { min-height:170px; }
+  }
 </style>
 </head>
 <body>
-<main>
+<header>
   <h1>🐑 Sheepl</h1>
-  <p class="sub">Encrypts text into Sheeplish – and only Sheepl with the right password turns it back into text.</p>
-
-  <label for="pw">Password</label>
-  <div class="pw">
-    <input id="pw" type="password" autocomplete="off" placeholder="Leave empty to get a private link">
-    <button id="togglePw" type="button">Show</button>
+  <p>Translates secrets into Sheeplish – and back.</p>
+</header>
+<main>
+  <div class="panes">
+    <section class="pane">
+      <div class="bar">
+        <span id="inLang">Detect language</span>
+        <span class="grow"></span>
+        <button id="clear" class="icon" type="button" aria-label="Clear input" hidden>×</button>
+      </div>
+      <textarea id="in" spellcheck="false" autocomplete="off" autofocus
+        placeholder="Type or paste a secret to translate it into Sheeplish. Paste Sheeplish to translate it back."></textarea>
+      <div class="foot"><span class="grow"></span><span id="count">0 characters</span></div>
+    </section>
+    <section class="pane">
+      <div class="bar">
+        <span id="outText" hidden>Text</span>
+        <select id="dialect" aria-label="Sheeplish dialect">
+          <option value="en">Sheeplish (English)</option>
+          <option value="de">Sheeplish (German)</option>
+          <option value="fr">Sheeplish (French)</option>
+        </select>
+      </div>
+      <textarea id="out" class="sheep" readonly spellcheck="false" aria-label="Translation" aria-live="polite"></textarea>
+      <div class="foot"><span id="status" class="grow"></span><button id="copyOut" type="button">Copy</button></div>
+    </section>
   </div>
-  <div id="linkBox" hidden>
-    <label for="link">Private link</label>
-    <div class="pw">
-      <input id="link" type="text" readonly>
-      <button id="copyLink" type="button">Copy link</button>
+
+  <div class="key">
+    <div id="linkBox" hidden>
+      <label for="link">Private link</label>
+      <div class="field">
+        <input id="link" type="text" readonly>
+        <button id="copyLink" type="button">Copy link</button>
+      </div>
+      <p class="hint">Whoever opens this link can translate your Sheeplish back. Send it once, ideally in a different chat than the Sheeplish.</p>
     </div>
-    <p class="hint">Whoever opens this link can decrypt your Sheeplish. Send it once, ideally in a different chat than the Sheeplish.</p>
-  </div>
-
-  <label for="plain">Text</label>
-  <textarea id="plain" spellcheck="false" autocomplete="off" placeholder="e.g. an API key"></textarea>
-  <div class="row">
-    <select id="dialect" aria-label="Sheeplish dialect">
-      <option value="en">English sheep (baa meeh)</option>
-      <option value="de">German sheep (bää mööh)</option>
-      <option value="fr">French sheep (bêê mèèh)</option>
-    </select>
-    <button id="enc" class="primary" type="button">↓ Encrypt to Sheeplish</button>
-    <button id="copyPlain" type="button">Copy text</button>
-  </div>
-
-  <label for="sheep">Sheeplish</label>
-  <textarea id="sheep" spellcheck="false" autocomplete="off" placeholder="baa meeh blaat …"></textarea>
-  <div class="row">
-    <button id="dec" class="primary" type="button">↑ Decrypt back to text</button>
-    <button id="copySheep" type="button">Copy Sheeplish</button>
-  </div>
-
-  <div id="msg" role="status"></div>
-
-  <div class="note">
-    Everything happens in your browser (AES-256-GCM, key derived from the password with PBKDF2) – nothing is sent to a server.
-    The security depends on the password or private link: whoever has it together with the Sheeplish can read the text.
+    <label for="pw">Password (optional)</label>
+    <div class="field">
+      <input id="pw" type="password" autocomplete="off" placeholder="Empty = private link">
+      <button id="togglePw" type="button">Show</button>
+    </div>
+    <p class="hint">Everything happens in your browser (AES-256-GCM). Nothing is sent to or stored on a server.</p>
   </div>
 </main>
 <script src="sheepl.js"></script>
 <script>
   const $ = id => document.getElementById(id);
-  const msg = (text, err) => { $('msg').textContent = text; $('msg').className = err ? 'err' : ''; };
+  let linkKey = '';      // random key from / for a private link
+  let job = 0;           // guards against out-of-date results
+  let timer;
 
-  async function run(btn, fn) {
-    btn.disabled = true;
-    msg('Baaa … working …');
-    try { await fn(); } catch (e) { msg(e.message, true); }
-    btn.disabled = false;
+  function show(text, isErr) {
+    $('out').value = text;
+    $('out').classList.toggle('err', !!isErr);
+    $('copyOut').hidden = !!isErr || !text;
   }
 
-  $('enc').onclick = () => run($('enc'), async () => {
-    if (!$('plain').value) throw new Error('Please enter some text first.');
-    if (!$('pw').value) makeLink();
-    $('sheep').value = await Sheepl.encrypt($('plain').value, $('pw').value, $('dialect').value);
-    msg($('linkBox').hidden ? 'Encrypted. You can send the Sheeplish now.' : 'Encrypted. Send the Sheeplish, and send the private link so your friend can decrypt it.');
-  });
+  function setMode(decrypting, hasInput) {
+    $('inLang').textContent = !hasInput ? 'Detect language' : decrypting ? 'Sheeplish (detected)' : 'Text (detected)';
+    $('in').classList.toggle('sheep', decrypting);
+    $('out').classList.toggle('sheep', !decrypting);
+    $('outText').hidden = !decrypting;
+    $('dialect').hidden = decrypting;
+  }
 
-  $('dec').onclick = () => run($('dec'), async () => {
-    $('plain').value = await Sheepl.decrypt($('sheep').value, $('pw').value);
-    msg('Decrypted.');
-  });
-
-  const copy = id => async () => {
-    try { await navigator.clipboard.writeText($(id).value); msg('Copied.'); }
-    catch (e) { msg('Copying failed – please select it by hand.', true); }
-  };
-  $('copyPlain').onclick = copy('plain');
-  $('copyLink').onclick = copy('link');
-
-  // Private link: a random key that travels after the # and is never sent to a server.
-  function makeLink() {
-    const key = btoa(String.fromCharCode(...crypto.getRandomValues(new Uint8Array(24))))
+  function newLinkKey() {
+    return btoa(String.fromCharCode(...crypto.getRandomValues(new Uint8Array(24))))
       .replace(/\+/g, '-').replace(/\//g, '_');
-    $('pw').value = key;
-    $('link').value = location.origin + location.pathname + '#k=' + key;
-    $('linkBox').hidden = false;
   }
-  $('pw').oninput = () => { $('linkBox').hidden = true; };
 
+  async function translate() {
+    const mine = ++job;
+    const input = $('in').value;
+    const pw = $('pw').value;
+    $('clear').hidden = !input;
+    $('count').textContent = input.length + (input.length === 1 ? ' character' : ' characters');
+    const decrypting = Sheepl.looksLikeSheeplish(input);
+    setMode(decrypting, !!input.trim());
+    $('linkBox').hidden = true;
+    $('status').textContent = '';
+    if (!input.trim()) return show('');
+
+    if (decrypting && !pw && !linkKey) {
+      return show('This is Sheeplish. Open the private link you received, or enter the password below.', true);
+    }
+    if (!decrypting && !pw && !linkKey) linkKey = newLinkKey();
+    const secret = pw || linkKey;
+
+    $('status').textContent = 'Baaa … translating …';
+    try {
+      const result = decrypting
+        ? await Sheepl.decrypt(input, secret)
+        : await Sheepl.encrypt(input, secret, $('dialect').value);
+      if (mine !== job) return;
+      show(result);
+      if (!decrypting && !pw) {
+        $('link').value = location.origin + location.pathname + '#k=' + linkKey;
+        $('linkBox').hidden = false;
+      }
+    } catch (e) {
+      if (mine !== job) return;
+      show(decrypting ? 'Wrong password or private link, or the Sheeplish was changed.' : e.message, true);
+    }
+    $('status').textContent = '';
+  }
+
+  const later = () => { clearTimeout(timer); timer = setTimeout(translate, 500); };
+  $('in').oninput = later;
+  $('pw').oninput = later;
+  $('dialect').onchange = translate;
+  $('clear').onclick = () => { $('in').value = ''; translate(); $('in').focus(); };
+
+  const copy = (id, btn) => async () => {
+    const label = $(btn).textContent;
+    try { await navigator.clipboard.writeText($(id).value); $(btn).textContent = 'Copied'; }
+    catch (e) { $(id).select(); $(btn).textContent = 'Select and copy'; }
+    setTimeout(() => { $(btn).textContent = label; }, 1500);
+  };
+  $('copyOut').onclick = copy('out', 'copyOut');
+  $('copyLink').onclick = copy('link', 'copyLink');
+
+  $('togglePw').onclick = () => {
+    const reveal = $('pw').type === 'password';
+    $('pw').type = reveal ? 'text' : 'password';
+    $('togglePw').textContent = reveal ? 'Hide' : 'Show';
+  };
+
+  // Private link: the key travels after the # and is never sent to a server.
   function loadKeyFromLink() {
     const m = /^#k=([\w-]+)$/.exec(location.hash);
     if (!m) return;
-    $('pw').value = m[1];
-    $('linkBox').hidden = true;
-    msg('Private link opened. Paste the Sheeplish below and press Decrypt.');
-    $('sheep').focus();
+    linkKey = m[1];
+    $('in').placeholder = 'Private link opened. Paste the Sheeplish here to translate it back.';
+    translate();
   }
-  loadKeyFromLink();
   window.onhashchange = loadKeyFromLink;
-  $('copySheep').onclick = copy('sheep');
-
-  $('togglePw').onclick = () => {
-    const show = $('pw').type === 'password';
-    $('pw').type = show ? 'text' : 'password';
-    $('togglePw').textContent = show ? 'Hide' : 'Show';
-  };
+  show('');
+  loadKeyFromLink();
 </script>
 </body>
 </html>
