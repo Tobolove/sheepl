@@ -20,6 +20,7 @@
   #sheep { font-family: ui-monospace, monospace; font-size:14px; }
   .pw { display:flex; gap:8px; }
   .row { display:flex; gap:8px; flex-wrap:wrap; margin-top:12px; }
+  select { font:inherit; padding:10px 12px; border-radius:8px; border:1px solid var(--line); background:var(--card); color:inherit; }
   button { font:inherit; padding:10px 16px; border-radius:8px; border:1px solid var(--line); background:var(--card); color:inherit; cursor:pointer; }
   button.primary { background:var(--accent); border-color:var(--accent); color:#fff; font-weight:600; }
   button:disabled { opacity:.6; cursor:wait; }
@@ -42,6 +43,11 @@
   <label for="plain">Text</label>
   <textarea id="plain" spellcheck="false" autocomplete="off" placeholder="e.g. an API key"></textarea>
   <div class="row">
+    <select id="dialect" aria-label="Sheeplish dialect">
+      <option value="en">English sheep (baa meeh)</option>
+      <option value="de">German sheep (bää mööh)</option>
+      <option value="fr">French sheep (bêê mèèh)</option>
+    </select>
     <button id="enc" class="primary" type="button">↓ Encrypt to Sheeplish</button>
     <button id="copyPlain" type="button">Copy text</button>
   </div>
@@ -74,7 +80,7 @@
 
   $('enc').onclick = () => run($('enc'), async () => {
     if (!$('plain').value) throw new Error('Please enter some text first.');
-    $('sheep').value = await Sheepl.encrypt($('plain').value, $('pw').value);
+    $('sheep').value = await Sheepl.encrypt($('plain').value, $('pw').value, $('dialect').value);
     msg('Encrypted. You can send the Sheeplish now.');
   });
 

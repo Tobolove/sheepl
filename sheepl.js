@@ -10,16 +10,17 @@
 
   // One byte = onset (2 bits) + vowel (1 bit) + vowel length (2 bits) + ending (3 bits)
   const ONSETS = ['b', 'm', 'bl', 'mb'];
-  const VOWELS = ['a', 'e'];
+  // Each dialect only swaps the two vowels, so decoding works for any dialect.
+  const DIALECTS = { en: ['a', 'e'], de: ['ä', 'ö'], fr: ['ê', 'è'] };
   const ENDINGS = ['', 'h', 'hh', 'k', 'hk', 't', 'ht', 'w'];
-  const WORD_RE = /^(bl|mb|m|b)(a{1,4}|e{1,4})(hh|hk|ht|h|k|t|w|)$/;
+  const WORD_RE = /^(bl|mb|m|b)([aäê]{1,4}|[eöè]{1,4})(hh|hk|ht|h|k|t|w|)$/;
 
   const subtle = (root.crypto || require('node:crypto').webcrypto).subtle;
   const rng = root.crypto || require('node:crypto').webcrypto;
 
-  function byteToWord(byte) {
+  function byteToWord(byte, vowels) {
     return ONSETS[byte >> 6] +
-      VOWELS[(byte >> 5) & 1].repeat(((byte >> 3) & 3) + 1) +
+      vowels[(byte >> 5) & 1].repeat(((byte >> 3) & 3) + 1) +
       ENDINGS[byte & 7];
   }
 
@@ -27,17 +28,19 @@
     const m = WORD_RE.exec(word);
     if (!m) throw new Error('This is not Sheeplish: "' + word + '"');
     return (ONSETS.indexOf(m[1]) << 6) |
-      (VOWELS.indexOf(m[2][0]) << 5) |
+      ((/[eöè]/.test(m[2][0]) ? 1 : 0) << 5) |
       ((m[2].length - 1) << 3) |
       ENDINGS.indexOf(m[3]);
   }
 
-  function bytesToSheeplish(bytes) {
-    return Array.from(bytes, byteToWord).join(' ');
+  function bytesToSheeplish(bytes, dialect) {
+    const vowels = DIALECTS[dialect || 'en'];
+    if (!vowels) throw new Error('Unknown Sheeplish dialect: ' + dialect);
+    return Array.from(bytes, b => byteToWord(b, vowels)).join(' ');
   }
 
   function sheeplishToBytes(text) {
-    const words = text.toLowerCase().split(/[^a-z]+/).filter(Boolean);
+    const words = text.normalize('NFC').toLowerCase().split(/[^a-zäöêè]+/).filter(Boolean);
     if (!words.length) throw new Error('No Sheeplish found.');
     return Uint8Array.from(words, wordToByte);
   }
@@ -50,7 +53,7 @@
       material, { name: 'AES-GCM', length: 256 }, false, ['encrypt', 'decrypt']);
   }
 
-  async function encrypt(plaintext, password) {
+  async function encrypt(plaintext, password, dialect) {
     if (!password) throw new Error('Please enter a password.');
     const salt = rng.getRandomValues(new Uint8Array(SALT_LEN));
     const iv = rng.getRandomValues(new Uint8Array(IV_LEN));
@@ -64,7 +67,7 @@
     out.set(salt, 1);
     out.set(iv, 1 + SALT_LEN);
     out.set(ct, 1 + SALT_LEN + IV_LEN);
-    return bytesToSheeplish(out);
+    return bytesToSheeplish(out, dialect);
   }
 
   async function decrypt(sheeplish, password) {

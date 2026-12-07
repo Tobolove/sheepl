@@ -18,6 +18,15 @@ const S = require('./sheepl.js');
   const messy = sheep.toUpperCase().replace(/ /g, ',\n ');
   assert.strictEqual(await S.decrypt(messy, 'korrekt pferd batterie'), secret);
 
+  // Every dialect round-trips, survives NFD, and is detected automatically
+  for (const [d, re] of [['en', /^[a-z ]+$/], ['de', /^[bmlhktwäö ]+$/], ['fr', /^[bmlhktwêè ]+$/]]) {
+    assert.deepStrictEqual(S.sheeplishToBytes(S.bytesToSheeplish(all, d)), all);
+    const out = await S.encrypt(secret, 'pw', d);
+    assert.match(out, re);
+    assert.strictEqual(await S.decrypt(out.normalize('NFD'), 'pw'), secret);
+    console.log(d + ':', out.split(' ').slice(0, 8).join(' '), '…');
+  }
+
   // Same text gives different Sheeplish every time
   assert.notStrictEqual(await S.encrypt(secret, 'pw'), await S.encrypt(secret, 'pw'));
 
