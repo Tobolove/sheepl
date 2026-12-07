@@ -1,0 +1,100 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sheepl 🐑</title>
+<style>
+  :root { color-scheme: light dark; --bg:#f4f7f1; --card:#fff; --fg:#1d2a1f; --muted:#5d6b60; --accent:#3f8f4f; --line:#d5ddd2; --err:#b3261e; }
+  @media (prefers-color-scheme: dark) {
+    :root { --bg:#141a15; --card:#1e2620; --fg:#e8efe6; --muted:#9aa89c; --accent:#6fc27f; --line:#34403a; --err:#ff8a80; }
+  }
+  * { box-sizing: border-box; }
+  body { margin:0; font:16px/1.5 system-ui, sans-serif; background:var(--bg); color:var(--fg); }
+  main { max-width:720px; margin:0 auto; padding:24px 16px 48px; }
+  h1 { margin:0; font-size:2rem; }
+  .sub { color:var(--muted); margin:4px 0 24px; }
+  label { display:block; font-weight:600; margin:16px 0 6px; }
+  textarea, input { width:100%; padding:10px 12px; font:inherit; color:inherit; background:var(--card); border:1px solid var(--line); border-radius:8px; }
+  textarea { min-height:130px; resize:vertical; }
+  #sheep { font-family: ui-monospace, monospace; font-size:14px; }
+  .pw { display:flex; gap:8px; }
+  .row { display:flex; gap:8px; flex-wrap:wrap; margin-top:12px; }
+  button { font:inherit; padding:10px 16px; border-radius:8px; border:1px solid var(--line); background:var(--card); color:inherit; cursor:pointer; }
+  button.primary { background:var(--accent); border-color:var(--accent); color:#fff; font-weight:600; }
+  button:disabled { opacity:.6; cursor:wait; }
+  #msg { min-height:1.5em; margin-top:12px; color:var(--muted); }
+  #msg.err { color:var(--err); }
+  .note { margin-top:28px; padding:12px 14px; border:1px solid var(--line); border-radius:8px; color:var(--muted); font-size:14px; }
+</style>
+</head>
+<body>
+<main>
+  <h1>🐑 Sheepl</h1>
+  <p class="sub">Verschlüsselt Text zu Sheeplish – und nur Sheepl mit dem richtigen Passwort macht wieder Text daraus.</p>
+
+  <label for="pw">Passwort</label>
+  <div class="pw">
+    <input id="pw" type="password" autocomplete="off" placeholder="Gemeinsames Passwort">
+    <button id="togglePw" type="button">Zeigen</button>
+  </div>
+
+  <label for="plain">Text</label>
+  <textarea id="plain" spellcheck="false" autocomplete="off" placeholder="z. B. ein API-Key"></textarea>
+  <div class="row">
+    <button id="enc" class="primary" type="button">↓ Zu Sheeplish verschlüsseln</button>
+    <button id="copyPlain" type="button">Text kopieren</button>
+  </div>
+
+  <label for="sheep">Sheeplish</label>
+  <textarea id="sheep" spellcheck="false" autocomplete="off" placeholder="mäh bööhk bleeh …"></textarea>
+  <div class="row">
+    <button id="dec" class="primary" type="button">↑ Zurück zu Text entschlüsseln</button>
+    <button id="copySheep" type="button">Sheeplish kopieren</button>
+  </div>
+
+  <div id="msg" role="status"></div>
+
+  <div class="note">
+    Alles passiert in deinem Browser (AES-256-GCM, Schlüssel per PBKDF2 aus dem Passwort) – nichts wird an einen Server geschickt.
+    Die Sicherheit hängt am Passwort: nimm ein langes und schick es <strong>nie</strong> über denselben Kanal wie das Sheeplish.
+  </div>
+</main>
+<script src="sheepl.js"></script>
+<script>
+  const $ = id => document.getElementById(id);
+  const msg = (text, err) => { $('msg').textContent = text; $('msg').className = err ? 'err' : ''; };
+
+  async function run(btn, fn) {
+    btn.disabled = true;
+    msg('Määh … rechne …');
+    try { await fn(); } catch (e) { msg(e.message, true); }
+    btn.disabled = false;
+  }
+
+  $('enc').onclick = () => run($('enc'), async () => {
+    if (!$('plain').value) throw new Error('Bitte zuerst einen Text eingeben.');
+    $('sheep').value = await Sheepl.encrypt($('plain').value, $('pw').value);
+    msg('Verschlüsselt. Das Sheeplish kannst du jetzt verschicken.');
+  });
+
+  $('dec').onclick = () => run($('dec'), async () => {
+    $('plain').value = await Sheepl.decrypt($('sheep').value, $('pw').value);
+    msg('Entschlüsselt.');
+  });
+
+  const copy = id => async () => {
+    try { await navigator.clipboard.writeText($(id).value); msg('Kopiert.'); }
+    catch (e) { msg('Kopieren hat nicht geklappt – bitte von Hand markieren.', true); }
+  };
+  $('copyPlain').onclick = copy('plain');
+  $('copySheep').onclick = copy('sheep');
+
+  $('togglePw').onclick = () => {
+    const show = $('pw').type === 'password';
+    $('pw').type = show ? 'text' : 'password';
+    $('togglePw').textContent = show ? 'Verbergen' : 'Zeigen';
+  };
+</script>
+</body>
+</html>
