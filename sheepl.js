@@ -1,5 +1,5 @@
-// Sheepl – verschlüsselt Text zu Sheeplish (Schaflaute) und zurück.
-// Krypto: PBKDF2-SHA256 -> AES-256-GCM. Jedes Byte wird zu genau einem Schaflaut.
+// Sheepl – encrypts text into Sheeplish (sheep sounds) and back.
+// Crypto: PBKDF2-SHA256 -> AES-256-GCM. Every byte becomes exactly one sheep sound.
 (function (root) {
   'use strict';
 
@@ -8,27 +8,27 @@
   const SALT_LEN = 16;
   const IV_LEN = 12;
 
-  // Ein Byte = Anlaut (2 Bit) + Vokal (2 Bit) + Vokallänge (2 Bit) + Auslaut (2 Bit)
-  const ONSETS = ['m', 'b', 'bl', 'mb'];
-  const VOWELS = ['ä', 'e', 'ö', 'a'];
-  const ENDINGS = ['h', 'hh', 'k', 'hk'];
-  const WORD_RE = /^(bl|mb|m|b)(ä{1,4}|e{1,4}|ö{1,4}|a{1,4})(hh|hk|h|k)$/;
+  // One byte = onset (2 bits) + vowel (1 bit) + vowel length (2 bits) + ending (3 bits)
+  const ONSETS = ['b', 'm', 'bl', 'mb'];
+  const VOWELS = ['a', 'e'];
+  const ENDINGS = ['', 'h', 'hh', 'k', 'hk', 't', 'ht', 'w'];
+  const WORD_RE = /^(bl|mb|m|b)(a{1,4}|e{1,4})(hh|hk|ht|h|k|t|w|)$/;
 
   const subtle = (root.crypto || require('node:crypto').webcrypto).subtle;
   const rng = root.crypto || require('node:crypto').webcrypto;
 
   function byteToWord(byte) {
     return ONSETS[byte >> 6] +
-      VOWELS[(byte >> 4) & 3].repeat(((byte >> 2) & 3) + 1) +
-      ENDINGS[byte & 3];
+      VOWELS[(byte >> 5) & 1].repeat(((byte >> 3) & 3) + 1) +
+      ENDINGS[byte & 7];
   }
 
   function wordToByte(word) {
     const m = WORD_RE.exec(word);
-    if (!m) throw new Error('Das ist kein Sheeplish: «' + word + '»');
+    if (!m) throw new Error('This is not Sheeplish: "' + word + '"');
     return (ONSETS.indexOf(m[1]) << 6) |
-      (VOWELS.indexOf(m[2][0]) << 4) |
-      ((m[2].length - 1) << 2) |
+      (VOWELS.indexOf(m[2][0]) << 5) |
+      ((m[2].length - 1) << 3) |
       ENDINGS.indexOf(m[3]);
   }
 
@@ -37,8 +37,8 @@
   }
 
   function sheeplishToBytes(text) {
-    const words = text.normalize('NFC').toLowerCase().split(/[^a-zäö]+/).filter(Boolean);
-    if (!words.length) throw new Error('Kein Sheeplish gefunden.');
+    const words = text.toLowerCase().split(/[^a-z]+/).filter(Boolean);
+    if (!words.length) throw new Error('No Sheeplish found.');
     return Uint8Array.from(words, wordToByte);
   }
 
@@ -51,7 +51,7 @@
   }
 
   async function encrypt(plaintext, password) {
-    if (!password) throw new Error('Bitte ein Passwort eingeben.');
+    if (!password) throw new Error('Please enter a password.');
     const salt = rng.getRandomValues(new Uint8Array(SALT_LEN));
     const iv = rng.getRandomValues(new Uint8Array(IV_LEN));
     const header = Uint8Array.of(VERSION);
@@ -68,10 +68,10 @@
   }
 
   async function decrypt(sheeplish, password) {
-    if (!password) throw new Error('Bitte ein Passwort eingeben.');
+    if (!password) throw new Error('Please enter a password.');
     const data = sheeplishToBytes(sheeplish);
-    if (data[0] !== VERSION) throw new Error('Unbekannte Sheepl-Version.');
-    if (data.length < 1 + SALT_LEN + IV_LEN + 16) throw new Error('Das Sheeplish ist unvollständig.');
+    if (data[0] !== VERSION) throw new Error('Unknown Sheepl version.');
+    if (data.length < 1 + SALT_LEN + IV_LEN + 16) throw new Error('The Sheeplish is incomplete.');
     const salt = data.slice(1, 1 + SALT_LEN);
     const iv = data.slice(1 + SALT_LEN, 1 + SALT_LEN + IV_LEN);
     const key = await deriveKey(password, salt, ITERATIONS);
@@ -81,7 +81,7 @@
         key, data.slice(1 + SALT_LEN + IV_LEN));
       return new TextDecoder().decode(pt);
     } catch (e) {
-      throw new Error('Falsches Passwort oder das Sheeplish wurde verändert.');
+      throw new Error('Wrong password, or the Sheeplish was changed.');
     }
   }
 

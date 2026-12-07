@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="de">
+<html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -31,33 +31,33 @@
 <body>
 <main>
   <h1>🐑 Sheepl</h1>
-  <p class="sub">Verschlüsselt Text zu Sheeplish – und nur Sheepl mit dem richtigen Passwort macht wieder Text daraus.</p>
+  <p class="sub">Encrypts text into Sheeplish – and only Sheepl with the right password turns it back into text.</p>
 
-  <label for="pw">Passwort</label>
+  <label for="pw">Password</label>
   <div class="pw">
-    <input id="pw" type="password" autocomplete="off" placeholder="Gemeinsames Passwort">
-    <button id="togglePw" type="button">Zeigen</button>
+    <input id="pw" type="password" autocomplete="off" placeholder="Shared password">
+    <button id="togglePw" type="button">Show</button>
   </div>
 
   <label for="plain">Text</label>
-  <textarea id="plain" spellcheck="false" autocomplete="off" placeholder="z. B. ein API-Key"></textarea>
+  <textarea id="plain" spellcheck="false" autocomplete="off" placeholder="e.g. an API key"></textarea>
   <div class="row">
-    <button id="enc" class="primary" type="button">↓ Zu Sheeplish verschlüsseln</button>
-    <button id="copyPlain" type="button">Text kopieren</button>
+    <button id="enc" class="primary" type="button">↓ Encrypt to Sheeplish</button>
+    <button id="copyPlain" type="button">Copy text</button>
   </div>
 
   <label for="sheep">Sheeplish</label>
-  <textarea id="sheep" spellcheck="false" autocomplete="off" placeholder="mäh bööhk bleeh …"></textarea>
+  <textarea id="sheep" spellcheck="false" autocomplete="off" placeholder="baa meeh blaat …"></textarea>
   <div class="row">
-    <button id="dec" class="primary" type="button">↑ Zurück zu Text entschlüsseln</button>
-    <button id="copySheep" type="button">Sheeplish kopieren</button>
+    <button id="dec" class="primary" type="button">↑ Decrypt back to text</button>
+    <button id="copySheep" type="button">Copy Sheeplish</button>
   </div>
 
   <div id="msg" role="status"></div>
 
   <div class="note">
-    Alles passiert in deinem Browser (AES-256-GCM, Schlüssel per PBKDF2 aus dem Passwort) – nichts wird an einen Server geschickt.
-    Die Sicherheit hängt am Passwort: nimm ein langes und schick es <strong>nie</strong> über denselben Kanal wie das Sheeplish.
+    Everything happens in your browser (AES-256-GCM, key derived from the password with PBKDF2) – nothing is sent to a server.
+    The security depends on the password: use a long one and <strong>never</strong> send it over the same channel as the Sheeplish.
   </div>
 </main>
 <script src="sheepl.js"></script>
@@ -67,25 +67,25 @@
 
   async function run(btn, fn) {
     btn.disabled = true;
-    msg('Määh … rechne …');
+    msg('Baaa … working …');
     try { await fn(); } catch (e) { msg(e.message, true); }
     btn.disabled = false;
   }
 
   $('enc').onclick = () => run($('enc'), async () => {
-    if (!$('plain').value) throw new Error('Bitte zuerst einen Text eingeben.');
+    if (!$('plain').value) throw new Error('Please enter some text first.');
     $('sheep').value = await Sheepl.encrypt($('plain').value, $('pw').value);
-    msg('Verschlüsselt. Das Sheeplish kannst du jetzt verschicken.');
+    msg('Encrypted. You can send the Sheeplish now.');
   });
 
   $('dec').onclick = () => run($('dec'), async () => {
     $('plain').value = await Sheepl.decrypt($('sheep').value, $('pw').value);
-    msg('Entschlüsselt.');
+    msg('Decrypted.');
   });
 
   const copy = id => async () => {
-    try { await navigator.clipboard.writeText($(id).value); msg('Kopiert.'); }
-    catch (e) { msg('Kopieren hat nicht geklappt – bitte von Hand markieren.', true); }
+    try { await navigator.clipboard.writeText($(id).value); msg('Copied.'); }
+    catch (e) { msg('Copying failed – please select it by hand.', true); }
   };
   $('copyPlain').onclick = copy('plain');
   $('copySheep').onclick = copy('sheep');
@@ -93,7 +93,7 @@
   $('togglePw').onclick = () => {
     const show = $('pw').type === 'password';
     $('pw').type = show ? 'text' : 'password';
-    $('togglePw').textContent = show ? 'Verbergen' : 'Zeigen';
+    $('togglePw').textContent = show ? 'Hide' : 'Show';
   };
 </script>
 </body>
