@@ -49,8 +49,9 @@ describe('link format', () => {
   });
 
   test('still reads old reusable links', () => {
-    assert.deepEqual(Link.parseLinkHash('#k=lv3_3kLXAsQUU9iM4fUDO5qEJpLt4Y-x'),
-      { kind: 'legacy', key: 'lv3_3kLXAsQUU9iM4fUDO5qEJpLt4Y-x' });
+    // Synthetic key in the format of the old links (base64url), not taken from a real message.
+    const key = 'oldReusableLink_TestKey-0123456';
+    assert.deepEqual(Link.parseLinkHash('#k=' + key), { kind: 'legacy', key });
   });
 
   test('ignores addresses without a complete, well-formed link', () => {
