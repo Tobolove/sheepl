@@ -1,0 +1,106 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="description" content="Sheepl translates secrets such as API keys into Sheeplish – sheep sounds – and back. One-time links, encrypted in your browser.">
+<title>Sheepl 🐑</title>
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header>
+  <h1>🐑 Sheepl</h1>
+  <p>Translates secrets into Sheeplish – and back.</p>
+  <nav>
+    <a href="#how">How it works</a>
+    <a href="https://github.com/Tobolove/sheepl" rel="noopener noreferrer">Source</a>
+  </nav>
+</header>
+<main>
+  <div class="panes">
+    <section class="pane">
+      <div class="bar">
+        <span id="inLang">Detect language</span>
+        <span class="grow"></span>
+        <button id="clear" class="icon" type="button" aria-label="Clear input" hidden>×</button>
+      </div>
+      <textarea id="in" spellcheck="false" autocomplete="off" autofocus aria-label="Input"
+        placeholder="Type or paste a secret to translate it into Sheeplish. Paste Sheeplish to translate it back."></textarea>
+      <div class="foot"><span class="grow"></span><span id="count">0 characters</span></div>
+    </section>
+    <section class="pane">
+      <div class="bar">
+        <span id="outText" hidden>Text</span>
+        <select id="dialect" aria-label="Sheeplish dialect">
+          <option value="en">Sheeplish (English)</option>
+          <option value="de">Sheeplish (German)</option>
+          <option value="fr">Sheeplish (French)</option>
+        </select>
+      </div>
+      <textarea id="out" class="sheep" readonly spellcheck="false" aria-label="Translation" aria-live="polite"></textarea>
+      <div class="foot"><span id="status" class="grow"></span><button id="copyOut" type="button">Copy</button></div>
+    </section>
+  </div>
+
+  <div class="key">
+    <div id="linkBox" hidden>
+      <div class="row">
+        <label for="link">One-time link</label>
+        <span class="grow"></span>
+        <label for="ttl" class="inline">Expires after</label>
+        <select id="ttl">
+          <option value="3600">1 hour</option>
+          <option value="86400" selected>1 day</option>
+          <option value="604800">7 days</option>
+        </select>
+      </div>
+      <div class="field">
+        <input id="link" type="text" readonly aria-describedby="linkHint">
+        <button id="copyLink" type="button">Copy link</button>
+      </div>
+      <p id="linkHint" class="hint">Works once: when your friend opens it and pastes the Sheeplish, the link stops working.
+        Send the link and the Sheeplish in different chats if you can.</p>
+    </div>
+    <label for="pw">Password (optional)</label>
+    <div class="field">
+      <input id="pw" type="password" autocomplete="off" placeholder="Empty = one-time link">
+      <button id="togglePw" type="button">Show</button>
+    </div>
+    <p class="hint">Your secret is encrypted in your browser (AES-256-GCM) and never leaves it. For a one-time link,
+      the server keeps only half of the key until the link is used or expires – half a key decrypts nothing.</p>
+  </div>
+</main>
+
+<dialog id="how" class="how-dialog" aria-labelledby="howTitle">
+  <div class="how-head">
+    <h2 id="howTitle">How Sheepl works</h2>
+    <button id="howClose" class="icon" type="button" aria-label="Close">×</button>
+  </div>
+  <div class="how">
+    <ol class="steps">
+      <li><b>Paste your secret.</b> Sheepl locks it right in your browser and turns it into sheep sounds.
+        Your secret never leaves your device.</li>
+      <li><b>Send the sheep sounds and the link to your friend.</b> The link holds one half of the key. The other half
+        waits on the Sheepl server, where it is useless on its own.</li>
+      <li><b>Your friend opens the link and pastes the sheep sounds.</b> Sheepl joins both halves and shows the secret.
+        Then the server deletes its half, so the link never works again.</li>
+    </ol>
+
+    <h3>Under the hood</h3>
+    <ul class="facts">
+      <li>Encryption: AES-256-GCM, built into your browser (Web Crypto API)</li>
+      <li>Key: 256 random bits, split into two halves of 128 bits</li>
+      <li>Password instead of a link: key derived with PBKDF2-SHA256, 600,000 rounds</li>
+      <li>Links work once and expire after 1 hour, 1 day or 7 days</li>
+    </ul>
+    <p class="source"><a href="https://github.com/Tobolove/sheepl" rel="noopener noreferrer">Open source on GitHub</a></p>
+  </div>
+</dialog>
+
+<script src="sheepl.js"></script>
+<script src="link.js"></script>
+<script src="app.js"></script>
+<script src="how.js"></script>
+</body>
+</html>

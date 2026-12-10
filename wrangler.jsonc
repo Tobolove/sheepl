@@ -1,0 +1,45 @@
+// Cloudflare Worker for Sheepl: serves public/ and the one-time-link API on www.sheepl.world.
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "sheepl",
+  "main": "src/worker.mjs",
+  "compatibility_date": "2026-12-01",
+
+  // Every request goes through the Worker first: it redirects sheepl.world to
+  // www.sheepl.world and adds the security headers (CSP) to the page.
+  "assets": {
+    "directory": "./public",
+    "binding": "ASSETS",
+    "run_worker_first": true
+  },
+
+  // One table, see migrations/. Created with `wrangler d1 create sheepl --location weur`.
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "sheepl",
+      "database_id": "7cfb13c6-35b3-47eb-bbef-0d6184199bcd",
+      "migrations_dir": "migrations"
+    }
+  ],
+
+  // Per client IP: creating links, and claiming links (also slows down ID guessing).
+  "ratelimits": [
+    { "name": "CREATE_LIMITER", "namespace_id": "4101", "simple": { "limit": 30, "period": 60 } },
+    { "name": "CLAIM_LIMITER", "namespace_id": "4102", "simple": { "limit": 30, "period": 60 } }
+  ],
+
+  // Hourly clean-up of expired key halves and old tombstones.
+  "triggers": { "crons": ["17 * * * *"] },
+
+  "vars": { "CANONICAL_HOST": "www.sheepl.world" },
+
+  "routes": [
+    { "pattern": "www.sheepl.world", "custom_domain": true },
+    { "pattern": "sheepl.world", "custom_domain": true }
+  ],
+  "workers_dev": false,
+  "preview_urls": false,
+
+  "observability": { "enabled": true }
+}
