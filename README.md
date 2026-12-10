@@ -70,7 +70,6 @@ changes how it looks; any dialect can be translated back without choosing one.
 | `src/api.mjs` | the one-time-link API: `POST /api/links`, `POST /api/links/<id>/claim`, hourly clean-up |
 | `migrations/` | the D1 database table |
 | `test/` | tests, run with `npm test` |
-| `index.html` | redirect from the old GitHub Pages address to www.sheepl.world |
 
 ```bash
 npm install
