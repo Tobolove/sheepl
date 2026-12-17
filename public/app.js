@@ -1,4 +1,6 @@
-// Sheepl page: translates as you type, creates one-time links, opens received links.
+// Sheepl page: translates as you type, in two modes.
+//   Secret: one-time links (or a password) for things like API keys.
+//   Chat:   one permanent chat link for messages back and forth, without any server.
 (function () {
   'use strict';
 
@@ -7,7 +9,14 @@
   const pageBase = location.origin + location.pathname;
   const send = (path, init) => fetch(path, init);
 
-  /** The link this page was opened with (receiving side), or null. */
+  /** Current mode: 'secret' or 'chat'. Mirrored in `<body data-mode>`, which CSS uses. */
+  let mode = 'secret';
+  /**
+   * Key of the current chat. Kept in memory only: Sheepl deliberately does not store it on
+   * the device. The chat link is the only place it lives, so users bookmark that link.
+   */
+  let chatKey = '';
+  /** The one-time link this page was opened with (receiving side), or null. */
   let incoming = null;
   /** Promise for key half B of the incoming one-time link. Set once, so it is claimed only once. */
   let incomingHalfB = null;
@@ -47,7 +56,7 @@
    * @param {boolean} decrypting - True if the input was detected as Sheeplish.
    * @param {boolean} hasInput - False while the input is empty.
    */
-  function setMode(decrypting, hasInput) {
+  function setDirection(decrypting, hasInput) {
     $('inLang').textContent = !hasInput ? 'Detect language' : decrypting ? 'Sheeplish (detected)' : 'Text (detected)';
     $('in').classList.toggle('sheep', decrypting);
     $('out').classList.toggle('sheep', !decrypting);
@@ -102,9 +111,9 @@
    */
   async function incomingSecret(input) {
     if (!incoming) {
-      throw new Error('This is Sheeplish. Open the one-time link you received, or enter the password below.');
+      throw new Error('This is Sheeplish. Open the one-time link you received, or enter the password below. ' +
+        'A chat message? Open the chat link.');
     }
-    if (incoming.kind === 'legacy') return incoming.key;
 
     const fp = await Link.fingerprint(Sheepl.sheeplishToBytes(input));
     if (!incomingHalfB) {
@@ -126,9 +135,10 @@
   /**
    * Translates the input into the output pane. Runs half a second after the last change.
    *
-   * Three cases:
-   * - Sheeplish in the input: decrypt with the password, or with the link this page was
-   *   opened with.
+   * In Chat mode, everything is encrypted and decrypted with the chat key; no server is
+   * involved and nothing is ever used up. In Secret mode there are three cases:
+   * - Sheeplish in the input: decrypt with the password, or with the one-time link this
+   *   page was opened with.
    * - Text and a password: encrypt with the password; no link.
    * - Text without a password: encrypt with a one-time link session and show the link as
    *   soon as the server has stored half B.
@@ -142,14 +152,29 @@
     $('clear').hidden = !input;
     $('count').textContent = input.length + (input.length === 1 ? ' character' : ' characters');
     const decrypting = Sheepl.looksLikeSheeplish(input);
-    setMode(decrypting, !!input.trim());
+    setDirection(decrypting, !!input.trim());
     $('linkBox').hidden = true;
     setStatus('');
     if (!input.trim()) return show('');
 
     setStatus('Baaa … translating …');
     try {
-      if (decrypting) {
+      if (mode === 'chat') {
+        let result;
+        if (decrypting) {
+          try {
+            result = await Sheepl.decrypt(input, chatKey);
+          } catch (e) {
+            throw new Error('This Sheeplish was not written in this chat, or it was changed. ' +
+              'A secret from a one-time link? Switch to Secret.');
+          }
+        } else {
+          result = await Sheepl.encrypt(input, chatKey, $('dialect').value);
+        }
+        if (mine !== job) return;
+        show(result);
+        setStatus('');
+      } else if (decrypting) {
         const secret = password || await incomingSecret(input);
         let text;
         try {
@@ -209,8 +234,57 @@
   }
 
   /**
+   * Sets the input placeholder to fit the mode and a received one-time link.
+   */
+  function updatePlaceholder() {
+    $('in').placeholder = mode === 'chat'
+      ? 'Type a message to translate it into Sheeplish. Paste Sheeplish from this chat to read it.'
+      : incoming
+        ? 'One-time link opened. Paste the Sheeplish here. The link stops working once it is translated.'
+        : 'Type or paste a secret to translate it into Sheeplish. Paste Sheeplish to translate it back.';
+  }
+
+  /**
+   * Switches between Secret and Chat and re-translates the input for the new mode.
+   *
+   * Entering Chat without a chat key creates one, so the chat link is ready to copy right
+   * away. A one-time link the page was opened with stays in memory, so switching back to
+   * Secret still lets the recipient use it.
+   *
+   * @param {'secret' | 'chat'} next - The mode to switch to.
+   */
+  function switchMode(next) {
+    mode = next;
+    document.body.dataset.mode = next;
+    $('modeSecret').setAttribute('aria-pressed', String(next === 'secret'));
+    $('modeChat').setAttribute('aria-pressed', String(next === 'chat'));
+    if (next === 'chat') {
+      if (!chatKey) chatKey = Link.randomChatKey();
+      $('chatLink').value = Link.buildChatLink(pageBase, chatKey);
+    }
+    updatePlaceholder();
+    translate();
+  }
+
+  /**
+   * Starts a new chat with a fresh key.
+   *
+   * The old chat link keeps working for its old messages: there is no server that could
+   * revoke it. A new chat only protects what is written from now on. If the address still
+   * shows the old chat link, it is removed (without a new history entry), so a reload does
+   * not bring the old chat back.
+   */
+  function newChat() {
+    chatKey = Link.randomChatKey();
+    const current = Link.parseLinkHash(location.hash);
+    if (current && current.kind === 'chat') history.replaceState(null, '', location.pathname + location.search);
+    switchMode('chat');
+  }
+
+  /**
    * Reads the link from the address (after the #) and adapts the page to it.
-   * Runs on load and whenever the part after the # changes.
+   * Runs on load and whenever the part after the # changes. A chat link opens Chat mode,
+   * a one-time link (or none) opens Secret mode.
    *
    * In-page anchors such as `#how` also change the part after the #. They are not links,
    * so they must not throw away a link the page was opened with: a recipient who reads
@@ -221,14 +295,14 @@
   function applyIncomingLink(event) {
     const parsed = Link.parseLinkHash(location.hash);
     if (event && !parsed && location.hash) return;
+    if (parsed && parsed.kind === 'chat') {
+      chatKey = parsed.key;
+      switchMode('chat');
+      return;
+    }
     incoming = parsed;
     incomingHalfB = null;
-    $('in').placeholder = incoming
-      ? (incoming.kind === 'onetime'
-        ? 'One-time link opened. Paste the Sheeplish here. The link stops working once it is translated.'
-        : 'Private link opened. Paste the Sheeplish here to translate it back.')
-      : 'Type or paste a secret to translate it into Sheeplish. Paste Sheeplish to translate it back.';
-    translate();
+    switchMode('secret');
   }
 
   /**
@@ -263,6 +337,10 @@
   $('clear').addEventListener('click', () => { $('in').value = ''; translate(); $('in').focus(); });
   $('copyOut').addEventListener('click', copyHandler('out', 'copyOut'));
   $('copyLink').addEventListener('click', copyHandler('link', 'copyLink'));
+  $('copyChat').addEventListener('click', copyHandler('chatLink', 'copyChat'));
+  $('newChat').addEventListener('click', newChat);
+  $('modeSecret').addEventListener('click', () => switchMode('secret'));
+  $('modeChat').addEventListener('click', () => switchMode('chat'));
   // Copying by keyboard or context menu also hands the link out.
   document.addEventListener('copy', markHandedOut);
   $('togglePw').addEventListener('click', () => {

@@ -48,10 +48,26 @@ describe('link format', () => {
     assert.deepEqual(Link.parseLinkHash(new URL(url).hash), { kind: 'onetime', id: ID, halfA: HALF_A, fingerprint: 'f1ngerpr' });
   });
 
-  test('still reads old reusable links', () => {
+  test('opens old reusable links as a chat', () => {
     // Synthetic key in the format of the old links (base64url), not taken from a real message.
     const key = 'oldReusableLink_TestKey-0123456';
-    assert.deepEqual(Link.parseLinkHash('#k=' + key), { kind: 'legacy', key });
+    assert.deepEqual(Link.parseLinkHash('#k=' + key), { kind: 'chat', key });
+  });
+
+  test('builds a chat link with a 256-bit key and reads it back', () => {
+    const key = Link.randomChatKey();
+    assert.match(key, /^[A-Za-z0-9_-]{43}$/);
+    assert.notEqual(key, Link.randomChatKey());
+    const url = Link.buildChatLink(ORIGIN + '/', key);
+    assert.equal(url, `${ORIGIN}/#chat=${key}`);
+    assert.deepEqual(Link.parseLinkHash(new URL(url).hash), { kind: 'chat', key });
+  });
+
+  test('ignores chat links with a malformed key', () => {
+    for (const hash of ['#chat=', '#chat=short', '#chat=' + 'A'.repeat(42), '#chat=' + 'A'.repeat(44),
+      '#chat=' + 'A'.repeat(42) + '+']) {
+      assert.equal(Link.parseLinkHash(hash), null, hash);
+    }
   });
 
   test('ignores addresses without a complete, well-formed link', () => {
@@ -105,6 +121,16 @@ describe('round trip through the Worker', () => {
     // Anyone else, later: the link is used up.
     await assert.rejects(Link.claimLink(workerFetch, link.id),
       e => e.code === 'used' && /already been used/.test(e.message) && /replace it/.test(e.message));
+  });
+
+  test('a chat key works for many messages in both directions, without any server', async () => {
+    const link = Link.parseLinkHash(new URL(Link.buildChatLink(ORIGIN + '/', Link.randomChatKey())).hash);
+    const fromMe = await Sheepl.encrypt('hi, here is the plan', link.key, 'de');
+    const fromFriend = await Sheepl.encrypt('sounds good', link.key, 'fr');
+    assert.equal(await Sheepl.decrypt(fromMe, link.key), 'hi, here is the plan');
+    assert.equal(await Sheepl.decrypt(fromFriend, link.key), 'sounds good');
+    assert.equal(await Sheepl.decrypt(fromMe, link.key), 'hi, here is the plan', 'no limit on reading');
+    await assert.rejects(Sheepl.decrypt(fromMe, Link.randomChatKey()), /Wrong password/);
   });
 
   test('half A alone cannot decrypt the Sheeplish', async () => {

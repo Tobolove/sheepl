@@ -1,13 +1,17 @@
-// Sheepl one-time links: key splitting, link format, fingerprint and the API client.
+// Sheepl links: one-time links (key splitting, fingerprint, API client) and chat links.
 //
 // A one-time link looks like  https://www.sheepl.world/#id=<id>&k=<half A>&f=<fingerprint>
-// Everything after the # stays in the browser; it is never sent to any server.
-//
 //   id  names the stored key half B on the server
 //   k   is key half A; the encryption key is half A followed by half B
 //   f   is a short hash of the Sheeplish this link belongs to
 //
-// Old private links (#k=<key>) from before one-time links still decrypt.
+// A chat link looks like      https://www.sheepl.world/#chat=<key>
+//   The whole 256-bit key is in the link. It works for any number of messages, in both
+//   directions, and never expires. No server is involved.
+//
+// Everything after the # stays in the browser; it is never sent to any server.
+// Old private links (#k=<key>) from before one-time links work exactly like chat links,
+// so they open as a chat.
 (function (root) {
   'use strict';
 
@@ -15,6 +19,8 @@
   const TOKEN_RE = /^[A-Za-z0-9_-]{22}$/;
   /** Fingerprint: 6 bytes of SHA-256 as 8 base64url characters. */
   const FINGERPRINT_RE = /^[A-Za-z0-9_-]{8}$/;
+  /** Chat key: 32 random bytes as 43 base64url characters. */
+  const CHAT_KEY_RE = /^[A-Za-z0-9_-]{43}$/;
   /** Key of an old reusable private link. */
   const LEGACY_HASH_RE = /^#k=([\w-]+)$/;
 
@@ -90,19 +96,47 @@
   }
 
   /**
+   * Creates the key of a new chat: 32 bytes (256 bits) from the secure random generator.
+   *
+   * Unlike a one-time link, the chat key is not split: the whole key travels in the chat
+   * link, so the chat works without any server. The full 256 bits keep the security margin
+   * against brute force, quantum computers included.
+   *
+   * @returns {string} The key as 43 base64url characters.
+   */
+  function randomChatKey() {
+    return toBase64Url(webcrypto.getRandomValues(new Uint8Array(32)));
+  }
+
+  /**
+   * Builds a chat link.
+   *
+   * @param {string} base - Address of the Sheepl page, e.g. `https://www.sheepl.world/`.
+   * @param {string} key - Chat key from {@link randomChatKey}.
+   * @returns {string} The full link.
+   */
+  function buildChatLink(base, key) {
+    return base + '#chat=' + key;
+  }
+
+  /**
    * Reads the link information from the part of the address after the #.
    *
    * @param {string} hash - `location.hash`, including the leading `#`.
    * @returns {{kind: 'onetime', id: string, halfA: string, fingerprint: string}
-   *          | {kind: 'legacy', key: string} | null} A one-time link, an old reusable
-   *          link, or null when the address carries no (valid) link.
+   *          | {kind: 'chat', key: string} | null} A one-time link, a chat link (old
+   *          reusable `#k=` links count as chat links), or null when the address carries no
+   *          (valid) link.
    */
   function parseLinkHash(hash) {
     const text = String(hash || '');
     const legacy = LEGACY_HASH_RE.exec(text);
-    if (legacy) return { kind: 'legacy', key: legacy[1] };
+    if (legacy) return { kind: 'chat', key: legacy[1] };
 
     const params = new URLSearchParams(text.replace(/^#/, ''));
+    const chat = params.get('chat');
+    if (chat !== null) return CHAT_KEY_RE.test(chat) ? { kind: 'chat', key: chat } : null;
+
     const id = params.get('id');
     const halfA = params.get('k');
     const fp = params.get('f');
@@ -217,6 +251,8 @@
     combineKey,
     fingerprint,
     buildLink,
+    randomChatKey,
+    buildChatLink,
     parseLinkHash,
     createLink,
     claimLink,

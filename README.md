@@ -33,6 +33,18 @@ before, someone else read the secret: replace it.
 3. Your friend types the password and pastes the Sheeplish. This works any number
    of times.
 
+**Chat (one link for many messages)**
+
+1. Switch to **Chat**. Sheepl creates a chat link with a random 256-bit key.
+2. Send the link to your friend once. Both of you open Sheepl through it. Bookmark it:
+   Sheepl does not remember the chat on your device.
+3. Type to get Sheeplish, paste Sheeplish to read it – back and forth, without limit.
+
+Chat is less secure than Secret: the link never expires, and whoever has it can read every
+message of the chat, old ones included. Nobody notices someone reading along. Use Chat for
+everyday messages, not for API keys. If the link leaks, start a new chat; messages from the
+old chat stay readable with the old link.
+
 Sheeplish comes in three dialects (English, German, French). The dialect only
 changes how it looks; any dialect can be translated back without choosing one.
 
@@ -48,10 +60,18 @@ changes how it looks; any dialect can be translated back without choosing one.
   link up. Then it asks the server for half B. The server hands it out once and
   deletes it in the same step.
 - Link previews in messengers only load the page; they never use the link up.
+- A chat link carries its whole 256-bit key after the `#`. Chat needs no server: messages
+  are never sent to or stored on the Sheepl server. Old private links (`#k=…`) open as chats.
 - The server never sees the secret or the Sheeplish. Half B alone decrypts
   nothing, so a leaked database leaks no secrets. Expired halves are wiped every
   hour.
 - The page only runs its own scripts (strict Content Security Policy).
+- **Post-quantum ready.** The encryption itself is symmetric (AES-256), which stays secure
+  against quantum computers. Connections to the server use a hybrid post-quantum key exchange
+  (X25519 + ML-KEM-768, NIST FIPS 203) in current browsers, so recorded traffic is protected
+  against being decrypted later by a quantum computer.
+- HTTPS only: TLS 1.2 or newer with HSTS, certificate from Google Trust Services via
+  Cloudflare. SSL Labs rating A+ (checked 2026-12-10).
 
 ## Safety notes
 
@@ -60,6 +80,8 @@ changes how it looks; any dialect can be translated back without choosing one.
 - In password mode, use a long password. Someone who has the Sheeplish can keep
   guessing passwords for as long as they like.
 - Treat a shared key as temporary and replace it if anything looks off.
+- A chat link is like a shared password that never expires: keep it out of public places,
+  and do not use Chat for API keys.
 
 ## Development
 
